@@ -138,7 +138,7 @@ class CPCA(object):
             raise ValueError('The gui parameter cannot be set to True if alpha_selection is set to "all" or "manual"')
         if ((gui==True or plot==True) and not(self.n_components==2)):
             raise ValueError('The gui and plot parameters modes cannot be used if the number of components is not 2')
-        if (not(alpha_value) and alpha_selection=='manual'):
+        if (alpha_value is None and alpha_selection=='manual'):
             raise ValueError('The the alpha_selection parameter is set to "manual", the alpha_value parameter must be provided')
         #you can't be plot or gui with non-2 components
         # Handle the plotting variables
@@ -290,13 +290,13 @@ class CPCA(object):
     def cpca_alpha(self, dataset, alpha=1):
         n_components = self.n_components
         sigma = self.fg_cov - alpha*self.bg_cov
-        w, v = LA.eig(sigma)
-        eig_idx = np.argpartition(w, -n_components)[-n_components:]
-        eig_idx = eig_idx[np.argsort(-w[eig_idx])]
-        v_top = v[:,eig_idx]
+        w, v = LA.eigh(sigma)
+        v_top = v[:, -n_components:][:, ::-1]
         reduced_dataset = dataset.dot(v_top)
-        reduced_dataset[:,0] = reduced_dataset[:,0]*np.sign(reduced_dataset[0,0])
-        reduced_dataset[:,1] = reduced_dataset[:,1]*np.sign(reduced_dataset[0,1])
+        for i in range(n_components):
+            sign = np.sign(reduced_dataset[0, i])
+            if sign != 0:
+                reduced_dataset[:, i] = reduced_dataset[:, i] * sign
         return reduced_dataset
 
     """
@@ -338,7 +338,7 @@ class CPCA(object):
                 q0 = subspaces[i]
                 q1 = subspaces[j]
                 u, s, v = np.linalg.svd(q0.T.dot(q1))
-                affinity[i,j] = s[0]*s[1]
+                affinity[i,j] = np.prod(s)
         affinity = affinity + affinity.T
         self.affinity_matrix = np.nan_to_num(affinity)
 
